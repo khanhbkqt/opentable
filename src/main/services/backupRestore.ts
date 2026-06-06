@@ -45,7 +45,15 @@ export async function runPgDump(
         onProgress({ bytesProcessed: bytes, totalBytesEstimate, status: 'running' })
       }
     }, 100)
-    activeTasks.set(taskId, { process: { kill: () => { clearInterval(interval); onProgress({ bytesProcessed: bytes, status: 'cancelled' }) } } as any, destFile })
+    activeTasks.set(taskId, {
+      process: {
+        kill: () => {
+          clearInterval(interval)
+          onProgress({ bytesProcessed: bytes, status: 'cancelled' })
+        }
+      } as any,
+      destFile
+    })
     return
   }
 

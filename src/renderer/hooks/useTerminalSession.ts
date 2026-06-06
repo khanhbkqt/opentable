@@ -8,9 +8,14 @@ export function useTerminalSession() {
   useEffect(() => {
     let active = true
     let unsubscribe: (() => void) | null = null
+    let createdSessionId = ''
 
     window.terminal.createSession({ cols: 80, rows: 24 }).then((res) => {
-      if (!active) return
+      if (!active) {
+        window.terminal.closeSession(res.sessionId)
+        return
+      }
+      createdSessionId = res.sessionId
       setTerminalSessionId(res.sessionId)
       unsubscribe = window.terminal.onData(res.sessionId, (data) => {
         if (active) {
@@ -23,6 +28,9 @@ export function useTerminalSession() {
       active = false
       if (unsubscribe) {
         unsubscribe()
+      }
+      if (createdSessionId) {
+        window.terminal.closeSession(createdSessionId)
       }
     }
   }, [])

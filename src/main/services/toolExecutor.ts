@@ -21,6 +21,7 @@ import { keychain } from './keychain'
 import { loadLocalSettings } from './config'
 import { TerminalSession } from './terminal'
 import { MockTerminalSession } from '../mocks'
+import { parseCsvContent } from './import'
 
 export interface MCPTool {
   name: string;
@@ -587,14 +588,14 @@ export async function callTool(name: string, args: any, options?: { isAiChat?: b
       if (format === 'json') {
         rows = JSON.parse(dataStr)
       } else {
-        const lines = dataStr.split('\n').map(l => l.trim()).filter(Boolean)
-        if (lines.length > 1) {
-          const headers = lines[0].split(',')
-          for (let i = 1; i < lines.length; i++) {
-            const vals = lines[i].split(',')
+        const parsedRows = parseCsvContent(dataStr)
+        if (parsedRows.length > 1) {
+          const headers = parsedRows[0]
+          for (let i = 1; i < parsedRows.length; i++) {
+            const vals = parsedRows[i]
             const row: any = {}
             headers.forEach((h, idx) => {
-              row[h] = vals[idx] || null
+              row[h] = vals[idx] !== undefined ? vals[idx] : null
             })
             rows.push(row)
           }

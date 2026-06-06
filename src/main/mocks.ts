@@ -613,6 +613,7 @@ export class MockTerminalSession extends EventEmitter {
   }
 
   kill() {
+    this.emit('exit', { exitCode: 0, signal: 'SIGTERM' })
     this.removeAllListeners();
   }
 }

@@ -19,7 +19,7 @@ export interface SshConfig {
 
 function decodeBase32(secret: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-  const cleaned = secret.replace(/\s+/g, '').toUpperCase()
+  const cleaned = secret.replace(/[\s=]+/g, '').toUpperCase()
   const length = Math.floor((cleaned.length * 5) / 8)
   const buffer = Buffer.alloc(length)
   let bits = 0

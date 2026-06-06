@@ -18,70 +18,109 @@ export interface ExportResult {
 
 export async function exportTableData(params: ExportParams): Promise<ExportResult> {
   const { connectionId, tableName, format, filterSql, destPath } = params
-  let allRows: any[] = []
-  let columns: { name: string; type: string }[] = []
+  const writeStream = fs.createWriteStream(destPath, { encoding: 'utf-8' })
 
-  // Fetch all rows in batches to avoid memory pressure on large tables
+  let writeError: any = null
+  writeStream.on('error', (err) => {
+    writeError = err
+  })
+
+  let columns: { name: string; type: string }[] = []
+  let rowCount = 0
   let offset = 0
   const batchSize = 1000
-  while (true) {
-    const whereClause = filterSql ? `WHERE ${filterSql}` : ''
-    const safeName = tableName.replace(/"/g, '""')
-    const sql = `SELECT * FROM "${safeName}" ${whereClause} LIMIT ${batchSize} OFFSET ${offset}`
-    const result = await dbExecuteQuery(connectionId, sql)
-    if (columns.length === 0) columns = result.columns
-    allRows.push(...result.rows)
-    if (result.rows.length < batchSize) break
-    offset += batchSize
-  }
+  let isFirstBatch = true
 
-  let content = ''
+  try {
+    if (format === 'json') {
+      writeStream.write('[\n')
+    } else if (format === 'xml') {
+      writeStream.write(`<?xml version="1.0" encoding="UTF-8"?>\n<table name="${xmlEscape(tableName)}">\n`)
+    } else if (format === 'sql') {
+      writeStream.write(`-- Export of ${tableName}\n-- Generated: ${new Date().toISOString()}\n\n`)
+    }
 
-  switch (format) {
-    case 'csv': {
-      const header = columns.map(c => csvEscape(c.name)).join(',')
-      const rows = allRows.map(row =>
-        columns.map(c => csvEscape(String(row[c.name] ?? ''))).join(',')
-      )
-      content = [header, ...rows].join('\n')
-      break
+    while (true) {
+      if (writeError) throw writeError
+
+      const whereClause = filterSql ? `WHERE ${filterSql}` : ''
+      const safeName = tableName.replace(/"/g, '""')
+      const sql = `SELECT * FROM "${safeName}" ${whereClause} LIMIT ${batchSize} OFFSET ${offset}`
+      const result = await dbExecuteQuery(connectionId, sql)
+      
+      if (columns.length === 0) {
+        columns = result.columns
+        if (format === 'csv') {
+          const header = columns.map(c => csvEscape(c.name)).join(',')
+          writeStream.write(header + '\n')
+        }
+      }
+
+      const rows = result.rows
+      if (format === 'csv') {
+        const csvLines = rows.map(row =>
+          columns.map(c => csvEscape(String(row[c.name] ?? ''))).join(',')
+        ).join('\n')
+        if (csvLines.length > 0) {
+          writeStream.write(csvLines + '\n')
+        }
+      } else if (format === 'json') {
+        const jsonLines = rows.map((row, idx) => {
+          const comma = (isFirstBatch && idx === 0) ? '' : ',\n'
+          return comma + '  ' + JSON.stringify(row)
+        }).join('')
+        writeStream.write(jsonLines)
+      } else if (format === 'sql') {
+        const colNames = columns.map(c => `"${c.name.replace(/"/g, '""')}"`).join(', ')
+        const sqlLines = rows.map(row => {
+          const vals = columns.map(c => sqlEscapeValue(row[c.name])).join(', ')
+          return `INSERT INTO "${tableName.replace(/"/g, '""')}" (${colNames}) VALUES (${vals});`
+        }).join('\n')
+        if (sqlLines.length > 0) {
+          writeStream.write(sqlLines + '\n')
+        }
+      } else if (format === 'xml') {
+        const xmlLines = rows.map(row => {
+          const fields = columns
+            .map(c => `    <${xmlTagName(c.name)}>${xmlEscape(String(row[c.name] ?? ''))}</${xmlTagName(c.name)}>`)
+            .join('\n')
+          return `  <row>\n${fields}\n  </row>`
+        }).join('\n')
+        if (xmlLines.length > 0) {
+          writeStream.write(xmlLines + '\n')
+        }
+      }
+
+      rowCount += rows.length
+      if (rows.length < batchSize) break
+      offset += batchSize
+      isFirstBatch = false
     }
-    case 'json': {
-      content = JSON.stringify(allRows, null, 2)
-      break
+
+    if (format === 'json') {
+      writeStream.write('\n]\n')
+    } else if (format === 'xml') {
+      writeStream.write('</table>')
     }
-    case 'sql': {
-      const colNames = columns.map(c => `"${c.name.replace(/"/g, '""')}"`).join(', ')
-      const stmts = allRows.map(row => {
-        const vals = columns.map(c => sqlEscapeValue(row[c.name])).join(', ')
-        return `INSERT INTO "${tableName.replace(/"/g, '""')}" (${colNames}) VALUES (${vals});`
+
+    await new Promise<void>((resolve, reject) => {
+      writeStream.end(() => {
+        if (writeError) reject(writeError)
+        else resolve()
       })
-      content =
-        `-- Export of ${tableName}\n` +
-        `-- Generated: ${new Date().toISOString()}\n\n` +
-        stmts.join('\n')
-      break
-    }
-    case 'xml': {
-      const rowXml = allRows.map(row => {
-        const fields = columns
-          .map(c => `    <${xmlTagName(c.name)}>${xmlEscape(String(row[c.name] ?? ''))}</${xmlTagName(c.name)}>`)
-          .join('\n')
-        return `  <row>\n${fields}\n  </row>`
-      }).join('\n')
-      content =
-        `<?xml version="1.0" encoding="UTF-8"?>\n` +
-        `<table name="${xmlEscape(tableName)}">\n` +
-        `${rowXml}\n` +
-        `</table>`
-      break
-    }
-    default:
-      return { success: false, rowCount: 0, filePath: destPath, error: `Unknown format: ${format}` }
-  }
+    })
 
-  fs.writeFileSync(destPath, content, 'utf-8')
-  return { success: true, rowCount: allRows.length, filePath: destPath }
+    return { success: true, rowCount, filePath: destPath }
+
+  } catch (err: any) {
+    writeStream.destroy()
+    try {
+      if (fs.existsSync(destPath)) {
+        fs.unlinkSync(destPath)
+      }
+    } catch (e) {}
+    return { success: false, rowCount: 0, filePath: destPath, error: err.message || String(err) }
+  }
 }
 
 function csvEscape(val: string): string {

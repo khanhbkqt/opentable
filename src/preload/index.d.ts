@@ -36,6 +36,7 @@ declare global {
       createSession(options: TerminalOptions): Promise<{ sessionId: string }>;
       write(sessionId: string, data: string): void;
       resize(sessionId: string, cols: number, rows: number): void;
+      closeSession(sessionId: string): void;
       onData(sessionId: string, callback: (data: string) => void): () => void;
     };
     ai: {

@@ -291,6 +291,9 @@ const activeQueries = new Map<string, { reject: (err: any) => void }>()
       session.start((data) => {
         safeSend(`terminal:data:${sessionId}`, data)
       })
+      session.on('exit', () => {
+        mockSessions.delete(sessionId)
+      })
       return { sessionId }
     }
 
@@ -299,6 +302,9 @@ const activeQueries = new Map<string, { reject: (err: any) => void }>()
     realSessions.set(sessionId, session)
     session.start((data) => {
       safeSend(`terminal:data:${sessionId}`, data)
+    })
+    session.on('exit', () => {
+      realSessions.delete(sessionId)
     })
     return { sessionId }
   })
@@ -325,6 +331,23 @@ const activeQueries = new Map<string, { reject: (err: any) => void }>()
     const session = realSessions.get(sessionId)
     if (session) {
       session.resize(cols, rows)
+    }
+  })
+
+  ipcMain.on('terminal:close-session', (_event, sessionId: string) => {
+    if (process.env.TEST_MODE === 'true') {
+      const session = mockSessions.get(sessionId)
+      if (session) {
+        session.kill()
+        mockSessions.delete(sessionId)
+      }
+      return
+    }
+
+    const session = realSessions.get(sessionId)
+    if (session) {
+      session.kill()
+      realSessions.delete(sessionId)
     }
   })
 

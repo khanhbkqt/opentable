@@ -162,6 +162,7 @@ export class MCPServer {
 
       req.on('close', () => {
         this.clients.delete(connectionId)
+        this.requestTimestamps.delete(connectionId)
       })
       return
     }

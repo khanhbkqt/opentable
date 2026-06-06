@@ -70,6 +70,9 @@ contextBridge.exposeInMainWorld('terminal', {
   resize: (sessionId: string, cols: number, rows: number): void => {
     ipcRenderer.send('terminal:resize', sessionId, cols, rows)
   },
+  closeSession: (sessionId: string): void => {
+    ipcRenderer.send('terminal:close-session', sessionId)
+  },
   onData: (sessionId: string, callback: (data: string) => void): (() => void) => {
     const channel = `terminal:data:${sessionId}`
     const listener = (_event: any, data: string) => callback(data)

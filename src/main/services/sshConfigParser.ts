@@ -23,6 +23,7 @@ export function parseSshConfig(alias: string): ResolvedSshConfig {
     const content = fs.readFileSync(configPath, 'utf8')
     const lines = content.split(/\r?\n/)
     let inMatchingHost = false
+    let hasHostName = false
 
     for (let line of lines) {
       line = line.trim()
@@ -39,16 +40,19 @@ export function parseSshConfig(alias: string): ResolvedSshConfig {
       }
 
       if (inMatchingHost) {
-        if (directive === 'hostname') result.host = val
-        else if (directive === 'user') result.username = val
-        else if (directive === 'port') result.port = parseInt(val, 10)
-        else if (directive === 'identityfile') {
+        if (directive === 'hostname' && !hasHostName) {
+          result.host = val
+          hasHostName = true
+        }
+        else if (directive === 'user' && result.username === undefined) result.username = val
+        else if (directive === 'port' && result.port === undefined) result.port = parseInt(val, 10)
+        else if (directive === 'identityfile' && result.privateKeyPath === undefined) {
           result.privateKeyPath = val.startsWith('~') 
             ? path.join(os.homedir(), val.slice(1)) 
             : path.resolve(val)
         }
-        else if (directive === 'proxyjump') result.proxyJump = val
-        else if (directive === 'forwardagent') result.forwardAgent = val.toLowerCase() === 'yes'
+        else if (directive === 'proxyjump' && result.proxyJump === undefined) result.proxyJump = val
+        else if (directive === 'forwardagent' && result.forwardAgent === undefined) result.forwardAgent = val.toLowerCase() === 'yes'
       }
     }
   } catch (err) {

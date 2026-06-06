@@ -2,6 +2,7 @@ import { ChatMessage, AIConfig } from '../../shared/types';
 import { dbGetConfig } from '../drivers';
 import { TOOLS, callTool } from './toolExecutor';
 import { AIAdapterFactory } from './aiAdapters';
+import { getActiveMockState } from '../mocks';
 
 export class AiClient {
   async chat(messages: ChatMessage[], config: AIConfig): Promise<{ message: string }> {
@@ -94,6 +95,11 @@ When calling database tools, please ensure you use the active connection ID cont
     const provider = config.provider.toLowerCase();
 
     if (process.env.TEST_MODE === 'true') {
+      const activeState = getActiveMockState();
+      if (activeState.ai.shouldFail) {
+        throw new Error(activeState.ai.errorMessage);
+      }
+
       const messages = payload.messages || [];
       const lastUserMsg = messages.filter((m: any) => m.role === 'user').pop();
       const lastUserText = lastUserMsg ? (typeof lastUserMsg.content === 'string' ? lastUserMsg.content : JSON.stringify(lastUserMsg.content)) : '';
@@ -222,6 +228,29 @@ When calling database tools, please ensure you use the active connection ID cont
             };
           }
         }
+      }
+
+      // Default fallback mock response when in TEST_MODE
+      const text = activeState.ai.responseOverride || `Mock response using ${config.provider} (${config.model || 'default'}): Hello! Let me know how I can help with your database queries.`;
+      if (provider === 'openai' || provider === 'custom' || provider === 'ollama') {
+        return {
+          choices: [{
+            message: { role: 'assistant', content: text }
+          }]
+        };
+      } else if (provider === 'anthropic') {
+        return {
+          content: [{ type: 'text', text }]
+        };
+      } else if (provider === 'google') {
+        return {
+          candidates: [{
+            content: {
+              role: 'model',
+              parts: [{ text }]
+            }
+          }]
+        };
       }
     }
 

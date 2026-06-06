@@ -3,7 +3,7 @@ const crypto = require('crypto');
 // 1. Decoder from ssh.ts
 function decodeBase32Ssh(secret) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const cleaned = secret.replace(/\s+/g, '').toUpperCase();
+  const cleaned = secret.replace(/[\s=]+/g, '').toUpperCase();
   const length = Math.floor((cleaned.length * 5) / 8);
   const buffer = Buffer.alloc(length);
   let bits = 0;
