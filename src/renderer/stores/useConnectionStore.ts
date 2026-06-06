@@ -26,6 +26,9 @@ export interface SavedConnection {
   sshTotpSecret?: string
   sshForwardAgent?: boolean
   sshProxyJump?: string
+  savePassword?: boolean
+  saveSshPassword?: boolean
+  saveSshPassphrase?: boolean
 }
 
 export interface ConnectionFormState {
@@ -54,6 +57,9 @@ export interface ConnectionFormState {
   formSshTotpSecret: string
   formSshForwardAgent: boolean
   formSshProxyJump: string
+  formSavePassword: boolean
+  formSaveSshPassword: boolean
+  formSaveSshPassphrase: boolean
 }
 
 export interface ConnectionState extends ConnectionFormState {
@@ -113,6 +119,9 @@ const defaultFormState: ConnectionFormState = {
   formSshTotpSecret: '',
   formSshForwardAgent: false,
   formSshProxyJump: '',
+  formSavePassword: true,
+  formSaveSshPassword: true,
+  formSaveSshPassphrase: true,
 }
 
 export const useConnectionStore = create<ConnectionState & ConnectionActions>((set) => ({
@@ -170,12 +179,15 @@ export const useConnectionStore = create<ConnectionState & ConnectionActions>((s
     formUser: conn.user,
     formGroup: conn.group,
     formPassword: conn.password || '',
+    formSavePassword: conn.savePassword !== undefined ? conn.savePassword : true,
     formSsl: conn.ssl || false,
     formSsh: conn.ssh || false,
     formSshHost: conn.sshHost || '',
     formSshUser: conn.sshUser || '',
     formSshPassword: conn.sshPassword || '',
+    formSaveSshPassword: conn.saveSshPassword !== undefined ? conn.saveSshPassword : true,
     formSshPassphrase: conn.sshPassphrase || '',
+    formSaveSshPassphrase: conn.saveSshPassphrase !== undefined ? conn.saveSshPassphrase : true,
     formColor: conn.color || 'gray',
     formTags: conn.tags || [],
     formSafeModeLevel: conn.safeModeLevel !== undefined ? conn.safeModeLevel : 0,

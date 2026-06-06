@@ -38,7 +38,7 @@ export function Header() {
 
   return (
     <header 
-      className={`flex items-center justify-between border-b px-6 py-2.5 transition-colors duration-300 z-[90] select-none ${
+      className={`flex items-center justify-between border-b px-6 py-1.5 transition-colors duration-300 z-[90] select-none ${
         isMac ? 'pl-[80px]' : ''
       } ${isDarkTheme ? 'border-zinc-800 bg-zinc-900/80 backdrop-blur' : 'border-zinc-200 bg-white/80 backdrop-blur'}`}
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
@@ -46,13 +46,13 @@ export function Header() {
       <div className="flex items-center space-x-6" style={noDragStyle}>
         {/* Logo */}
         <div 
-          className="flex items-center space-x-2.5 cursor-pointer hover:opacity-80 transition-opacity" 
+          className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity" 
           onClick={() => { if (activeConnectionId) setConnectionManagerOpen(true); }}
         >
-          <div className="p-1.5 rounded-lg bg-blue-600/10 text-blue-500 shadow-inner">
-            <Database className="h-4.5 w-4.5" />
+          <div className="p-1 rounded-lg bg-blue-600/10 text-blue-500 shadow-inner">
+            <Database className="h-4 w-4" />
           </div>
-          <span className={`text-md font-bold font-outfit tracking-tight ${isDarkTheme ? 'text-white' : 'text-zinc-900'}`}>OpenTable</span>
+          <span className={`text-sm font-bold font-outfit tracking-tight ${isDarkTheme ? 'text-white' : 'text-zinc-900'}`}>OpenTable</span>
         </div>
       </div>
 

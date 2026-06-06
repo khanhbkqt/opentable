@@ -19,13 +19,16 @@ export function ConnectionModal() {
     formDatabase,
     formUser,
     formPassword,
+    formSavePassword,
     formGroup,
     formSsl,
     formSsh,
     formSshHost,
     formSshUser,
     formSshPassword,
+    formSaveSshPassword,
     formSshPassphrase,
+    formSaveSshPassphrase,
     formColor,
     formTags,
     formSafeModeLevel,
@@ -386,7 +389,7 @@ export function ConnectionModal() {
                         data-testid="conn-user"
                       />
                     </div>
-                    <div>
+                    <div className="space-y-1">
                       <label className={`block mb-1 font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>Password</label>
                       <input 
                         type="password" 
@@ -396,6 +399,17 @@ export function ConnectionModal() {
                         className={`w-full rounded-lg px-2.5 py-1.5 transition border focus:outline-none ${isDark ? 'bg-zinc-850 border-zinc-750 text-zinc-200 focus:border-zinc-700' : 'bg-white border-zinc-200 text-zinc-808'}`}
                         data-testid="conn-password"
                       />
+                      <div className="flex items-center justify-between pt-1 mt-1 border-t border-dashed border-zinc-200 dark:border-zinc-800">
+                        <span className={isDark ? 'text-zinc-450 text-[10px]' : 'text-zinc-500 text-[10px] font-medium'}>Save Password (Secure Storage)</span>
+                        <button 
+                          onClick={() => setFormState({ formSavePassword: !formSavePassword })} 
+                          data-testid="conn-save-password" 
+                          className="focus:outline-none transition"
+                          type="button"
+                        >
+                          {formSavePassword ? <ToggleRight className="h-4 w-4 text-blue-500" /> : <ToggleLeft className={`h-4 w-4 ${isDark ? 'text-zinc-750' : 'text-zinc-300'}`} />}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -630,15 +644,28 @@ export function ConnectionModal() {
                   </div>
 
                   {formSshAuthMethod === 'password' && (
-                    <div>
-                      <label className={`block mb-1 font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>SSH Password</label>
-                      <input 
-                        type="password" 
-                        value={formSshPassword} 
-                        onChange={(e) => setFormState({ formSshPassword: e.target.value })}
-                        className={`w-full rounded px-2 py-1 transition border focus:outline-none ${isDark ? 'bg-zinc-850 border-zinc-750 text-zinc-200 focus:border-zinc-650' : 'bg-white border-zinc-300 text-zinc-800'}`}
-                        data-testid="conn-ssh-password"
-                      />
+                    <div className="space-y-1">
+                      <div>
+                        <label className={`block mb-1 font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>SSH Password</label>
+                        <input 
+                          type="password" 
+                          value={formSshPassword} 
+                          onChange={(e) => setFormState({ formSshPassword: e.target.value })}
+                          className={`w-full rounded px-2 py-1 transition border focus:outline-none ${isDark ? 'bg-zinc-850 border-zinc-750 text-zinc-200 focus:border-zinc-650' : 'bg-white border-zinc-300 text-zinc-800'}`}
+                          data-testid="conn-ssh-password"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between pt-1 border-t border-dashed border-zinc-200 dark:border-zinc-800">
+                        <span className={isDark ? 'text-zinc-450 text-[10px]' : 'text-zinc-550 text-[10px] font-medium'}>Save SSH Password</span>
+                        <button 
+                          onClick={() => setFormState({ formSaveSshPassword: !formSaveSshPassword })} 
+                          data-testid="conn-save-ssh-password" 
+                          className="focus:outline-none transition"
+                          type="button"
+                        >
+                          {formSaveSshPassword ? <ToggleRight className="h-4 w-4 text-blue-500" /> : <ToggleLeft className={`h-4 w-4 ${isDark ? 'text-zinc-750' : 'text-zinc-300'}`} />}
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -655,7 +682,7 @@ export function ConnectionModal() {
                           data-testid="conn-ssh-key-path"
                         />
                       </div>
-                      <div>
+                      <div className="space-y-1">
                         <label className={`block mb-1 font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>Passphrase</label>
                         <input 
                           type="password" 
@@ -664,6 +691,17 @@ export function ConnectionModal() {
                           className={`w-full rounded px-2 py-1 transition border focus:outline-none ${isDark ? 'bg-zinc-850 border-zinc-750 text-zinc-200 focus:border-zinc-650' : 'bg-white border-zinc-300 text-zinc-800'}`}
                           data-testid="conn-ssh-passphrase"
                         />
+                        <div className="flex items-center justify-between pt-1 border-t border-dashed border-zinc-200 dark:border-zinc-800">
+                          <span className={isDark ? 'text-zinc-450 text-[10px]' : 'text-zinc-550 text-[10px] font-medium'}>Save Passphrase</span>
+                          <button 
+                            onClick={() => setFormState({ formSaveSshPassphrase: !formSaveSshPassphrase })} 
+                            data-testid="conn-save-ssh-passphrase" 
+                            className="focus:outline-none transition"
+                            type="button"
+                          >
+                            {formSaveSshPassphrase ? <ToggleRight className="h-4 w-4 text-blue-500" /> : <ToggleLeft className={`h-4 w-4 ${isDark ? 'text-zinc-750' : 'text-zinc-300'}`} />}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}

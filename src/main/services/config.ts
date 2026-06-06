@@ -13,6 +13,35 @@ function getSettingsPath(): string {
   }
 }
 
+const WINDOW_STATE_FILE_NAME = 'window-state.json';
+
+function getWindowStatePath(): string {
+  try {
+    return join(app.getPath('userData'), WINDOW_STATE_FILE_NAME);
+  } catch (e) {
+    return join(process.cwd(), WINDOW_STATE_FILE_NAME);
+  }
+}
+
+export async function loadWindowState(): Promise<{ width: number; height: number; x?: number; y?: number; isMaximized?: boolean } | null> {
+  try {
+    const path = getWindowStatePath();
+    const data = await fs.readFile(path, 'utf-8');
+    return JSON.parse(data);
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function saveWindowState(state: { width: number; height: number; x?: number; y?: number; isMaximized?: boolean }): Promise<void> {
+  try {
+    const path = getWindowStatePath();
+    await fs.writeFile(path, JSON.stringify(state, null, 2), 'utf-8');
+  } catch (e) {
+    console.error('Failed to save window state:', e);
+  }
+}
+
 const DEFAULT_SETTINGS = {
   connections: [
     { id: '1', name: 'Local Postgres', type: 'PostgreSQL', host: 'localhost', port: 5432, database: 'production', user: 'postgres', group: 'Production' },
@@ -34,16 +63,31 @@ export async function loadLocalSettings(): Promise<Record<string, any>> {
         const dbPassword = await keychain.getPassword('OpenTable', `connection:${connId}:dbPassword`);
         if (dbPassword !== null) {
           conn.password = dbPassword;
+          if (conn.savePassword === undefined) {
+            conn.savePassword = true;
+          }
+        } else if (conn.savePassword === undefined) {
+          conn.savePassword = false;
         }
 
         const sshPassword = await keychain.getPassword('OpenTable', `connection:${connId}:sshPassword`);
         if (sshPassword !== null) {
           conn.sshPassword = sshPassword;
+          if (conn.saveSshPassword === undefined) {
+            conn.saveSshPassword = true;
+          }
+        } else if (conn.saveSshPassword === undefined) {
+          conn.saveSshPassword = false;
         }
 
         const sshPassphrase = await keychain.getPassword('OpenTable', `connection:${connId}:sshPassphrase`);
         if (sshPassphrase !== null) {
           conn.sshPassphrase = sshPassphrase;
+          if (conn.saveSshPassphrase === undefined) {
+            conn.saveSshPassphrase = true;
+          }
+        } else if (conn.saveSshPassphrase === undefined) {
+          conn.saveSshPassphrase = false;
         }
 
         const totpSecret = await keychain.getPassword('OpenTable', `connection:${connId}:totpSecret`);
@@ -100,18 +144,30 @@ export async function saveLocalSettings(settings: Record<string, any>): Promise<
       const connId = conn.id;
       if (!connId) continue;
 
-      if (conn.password !== undefined && conn.password !== null) {
+      if (conn.savePassword === false) {
+        await keychain.deletePassword('OpenTable', `connection:${connId}:dbPassword`);
+        delete conn.password;
+      } else if (conn.password !== undefined && conn.password !== null) {
         await keychain.setPassword('OpenTable', `connection:${connId}:dbPassword`, conn.password);
         delete conn.password;
       }
-      if (conn.sshPassword !== undefined && conn.sshPassword !== null) {
+
+      if (conn.saveSshPassword === false) {
+        await keychain.deletePassword('OpenTable', `connection:${connId}:sshPassword`);
+        delete conn.sshPassword;
+      } else if (conn.sshPassword !== undefined && conn.sshPassword !== null) {
         await keychain.setPassword('OpenTable', `connection:${connId}:sshPassword`, conn.sshPassword);
         delete conn.sshPassword;
       }
-      if (conn.sshPassphrase !== undefined && conn.sshPassphrase !== null) {
+
+      if (conn.saveSshPassphrase === false) {
+        await keychain.deletePassword('OpenTable', `connection:${connId}:sshPassphrase`);
+        delete conn.sshPassphrase;
+      } else if (conn.sshPassphrase !== undefined && conn.sshPassphrase !== null) {
         await keychain.setPassword('OpenTable', `connection:${connId}:sshPassphrase`, conn.sshPassphrase);
         delete conn.sshPassphrase;
       }
+
       if (conn.totpSecret !== undefined && conn.totpSecret !== null) {
         await keychain.setPassword('OpenTable', `connection:${connId}:totpSecret`, conn.totpSecret);
         delete conn.totpSecret;
@@ -125,6 +181,7 @@ export async function saveLocalSettings(settings: Record<string, any>): Promise<
 
   await fs.writeFile(path, JSON.stringify(clonedSettings, null, 2), 'utf-8');
 }
+
 
 export async function importSettings(filePath: string): Promise<{ success: boolean; error?: string; settings?: Record<string, any> }> {
   try {

@@ -22,7 +22,7 @@ import {
 import { dbConnect, dbDisconnect, dbExecuteQuery, dbGetSchema, dbPing, dbReconnect, dbGetActiveConnections } from './drivers'
 import { TerminalSession } from './services/terminal'
 import { AiClient } from './services/ai'
-import { importSettings, exportSettings, loadLocalSettings, saveLocalSettings } from './services/config'
+import { importSettings, exportSettings, loadLocalSettings, saveLocalSettings, loadWindowState, saveWindowState } from './services/config'
 import { WatcherService } from './services/WatcherService'
 import { MCPServer } from './services/MCPServer'
 import { SshTunnel } from './services/ssh'
@@ -55,10 +55,29 @@ const watcherService = new WatcherService(
 const mcpServer = new MCPServer()
 
 
-function createWindow() {
+function debounce(fn: (...args: any[]) => void, delay: number) {
+  let timeoutId: NodeJS.Timeout | null = null;
+  return (...args: any[]) => {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+    timeoutId = setTimeout(() => {
+      fn(...args);
+    }, delay);
+  };
+}
+
+function createWindow(windowState?: { width: number; height: number; x?: number; y?: number; isMaximized?: boolean }) {
+  const width = windowState?.width || 1200;
+  const height = windowState?.height || 800;
+  const x = windowState?.x;
+  const y = windowState?.y;
+
   mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    width,
+    height,
+    x,
+    y,
     show: false,
     titleBarStyle: process.platform === 'darwin' ? 'hidden' : 'default',
     frame: process.platform !== 'win32',
@@ -69,6 +88,10 @@ function createWindow() {
       sandbox: true
     }
   })
+
+  if (windowState?.isMaximized) {
+    mainWindow.maximize()
+  }
 
   mainWindow.on('closed', () => {
     mainWindow = null
@@ -102,6 +125,30 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => {
     return { action: 'deny' }
   })
+
+  // Window State Persistence listeners
+  const saveState = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    try {
+      const isMaximized = mainWindow.isMaximized();
+      const bounds = isMaximized ? null : mainWindow.getBounds();
+      saveWindowState({
+        width: bounds ? bounds.width : (width || 1200),
+        height: bounds ? bounds.height : (height || 800),
+        x: bounds ? bounds.x : undefined,
+        y: bounds ? bounds.y : undefined,
+        isMaximized
+      }).catch(console.error);
+    } catch (e) {
+      console.error('Failed to save window state during event:', e);
+    }
+  };
+
+  const debouncedSaveState = debounce(saveState, 500);
+
+  mainWindow.on('resize', debouncedSaveState);
+  mainWindow.on('move', debouncedSaveState);
+  mainWindow.on('close', saveState);
 }
 
 app.whenReady().then(async () => {
@@ -111,12 +158,21 @@ app.whenReady().then(async () => {
   })
 
   if (!process.argv.includes('--mcp')) {
-    createWindow()
+    loadWindowState().then((state) => {
+      createWindow(state || undefined);
+    }).catch((err) => {
+      console.error('Failed to load window state on start:', err);
+      createWindow();
+    });
   }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0 && !process.argv.includes('--mcp')) {
-      createWindow()
+      loadWindowState().then((state) => {
+        createWindow(state || undefined);
+      }).catch(() => {
+        createWindow();
+      });
     }
   })
 })
